@@ -4,13 +4,13 @@ Sweety is a JavaScript application for tracking blood glucose readings and revie
 
 ## Current status
 
-Step 04 adds backend registration, login and authenticated profile lookup. The React setup page, SQL migrations and API health checks remain available. Authentication screens, reading management and reports are planned.
+Step 05 adds authenticated reading management to the registration, login and profile APIs. The React setup page, SQL migrations and health checks remain available. Frontend forms and reports are planned.
 
 ## Technology stack
 
 - Client uses React, Vite and Tailwind CSS. React Router and Axios are installed for later steps.
 - Server uses Node.js, Express, dotenv and CORS. Zod validates configuration. Express and the standalone migration runner use pg. bcrypt hashes passwords and jsonwebtoken signs and verifies access tokens.
-- Development uses concurrently and Oxlint. Vitest and Supertest exercise the authentication API.
+- Development uses concurrently and Oxlint. Vitest and Supertest exercise the authentication and reading APIs.
 
 ## Prerequisites
 
@@ -133,6 +133,76 @@ Clients log out by discarding the token. A copied token remains valid until expi
 
 Run `npm test` from the root or `npm test --workspace server -- tests/auth.test.js` for the authentication file alone. Tests mock database queries and configuration and use a temporary signing key, real bcrypt and real JWT verification. They do not require PostgreSQL or local credentials.
 
+## Blood glucose readings
+
+Send `Authorization: Bearer <signed-access-token>` on every request. POST and PUT require `Content-Type: application/json`. Ownership comes exclusively from the verified token. Each database query is scoped to that user.
+
+| Method | Path | Success |
+| --- | --- | --- |
+| POST | `/api/readings` | 201 with the created reading |
+| GET | `/api/readings` | 200 with all your readings, newest date first |
+| GET | `/api/readings?date=2024-02-29` | 200 with your readings for one date |
+| GET | `/api/readings/:id` | 200 with one reading |
+| PUT | `/api/readings/:id` | 200 with the updated reading |
+| DELETE | `/api/readings/:id` | 200 with a confirmation. The slot becomes available again. |
+
+### Rules
+
+1. Supply a real calendar date in `YYYY-MM-DD` format. Today is determined in Asia/Kolkata. Future dates are rejected for writes and filters. Dates are returned unchanged, independently of the server timezone.
+2. Choose one of the four slots below. Readings within a date follow this display order.
+3. Supply a whole JSON number from 40 through 600 mg/dl inclusive. Strings and decimals are rejected.
+4. Record each slot at most once per user per date.
+5. Record at most four readings per user per date. A full day takes precedence over a duplicate-slot error when adding a reading.
+
+| Slot | Label |
+| --- | --- |
+| `MORNING_FASTING` | Morning (fasting) |
+| `AFTER_BREAKFAST` | After breakfast |
+| `AFTER_LUNCH` | After lunch |
+| `AFTER_DINNER` | After dinner |
+
+### Examples
+
+Send exactly these three fields for both creation and full updates.
+
+```json
+{"readingDate":"2024-02-29","timeSlot":"MORNING_FASTING","glucoseValue":95}
+```
+
+Example creation response
+
+```json
+{
+  "success": true,
+  "message": "Reading added successfully.",
+  "data": {
+    "reading": {
+      "id": 7,
+      "readingDate": "2024-02-29",
+      "timeSlot": "MORNING_FASTING",
+      "glucoseValue": 95,
+      "createdAt": "2024-02-29T04:00:00.000Z",
+      "updatedAt": "2024-02-29T04:00:00.000Z"
+    }
+  }
+}
+```
+
+A list returns the same objects in `data.readings`. An empty list looks like this.
+
+```json
+{"success":true,"data":{"readings":[],"count":0}}
+```
+
+PUT excludes the current row from occupancy checks, so you can edit a full day or move to a free date and slot. It preserves `createdAt` and refreshes `updatedAt`. PostgreSQL enforces the four allowed slots and the unique user/date/slot combination even when submissions overlap.
+
+- **400** indicates invalid fields, a malformed ID or an invalid date filter. Validation errors identify the affected fields in `errors`.
+- **401** indicates missing or invalid authentication.
+- **404** returns “Reading not found.” for both missing readings and readings owned by another user.
+- **409** identifies the occupied slot or reports “You can add only 4 readings per day.”
+
+Run `npm test` for all backend tests or `npm test --workspace server -- tests/readings.test.js` for readings only. These tests mock database access. Actual SQL ordering and concurrent uniqueness require separate PostgreSQL verification.
+
 ## Development commands
 
 Run these commands from the repository root. Press Ctrl+C to stop development servers.
@@ -196,7 +266,7 @@ On a fresh database expect `Applied 001_initial_schema.sql` followed by `Skipped
 
 - `public.users` requires a nonblank name and a unique, trimmed, lowercase email. Registration stores a bcrypt hash in `password_hash`.
 - `public.readings` requires an existing user and an integer glucose value from 40 through 600 mg/dL. Only morning fasting, after breakfast, after lunch and after dinner are allowed. A unique combination of user, date and slot limits each user to four readings per day. Deleting a user also deletes that user's readings.
-- The backend will check future dates using Asia/Kolkata time and set `updated_at` on edits.
+- The backend checks future dates using Asia/Kolkata time and sets `updated_at` on edits.
 
 Run these read-only checks in the pgAdmin Query Tool for **sweety_db**, one query at a time. Expect one initial migration entry, 15 columns across three tables, and the primary keys plus the eight named application constraints in the [initial SQL](server/database/migrations/001_initial_schema.sql).
 

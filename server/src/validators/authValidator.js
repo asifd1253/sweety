@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { AppError } from '../middleware/errorHandler.js'
 
 const email = z.string('Please enter your email address.')
   .trim().toLowerCase()
@@ -19,16 +18,3 @@ export const registerSchema = loginSchema.extend({
   password: password.refine(value => [...value].length >= 8,
     'Password must be at least 8 characters.'),
 })
-
-export function validateBody(schema, body) {
-  const result = schema.safeParse(body)
-  if (result.success) return result.data
-
-  const errors = {}
-  for (const issue of result.error.issues) {
-    const field = issue.path[0]
-    if (field) errors[field] ??= issue.message
-    else errors.body = 'Please send a JSON object.'
-  }
-  throw new AppError(400, 'Please correct the highlighted fields.', errors)
-}
