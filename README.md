@@ -4,13 +4,13 @@ Sweety is a JavaScript application for tracking blood glucose readings and revie
 
 ## Current status
 
-Step 05 adds authenticated reading management to the registration, login and profile APIs. The React setup page, SQL migrations and health checks remain available. Frontend forms and reports are planned.
+Step 06 adds daily, month-to-date and previous-month reports to the authenticated reading APIs. Registration, login, profile lookup, SQL migrations and health checks are available. The frontend is still a setup page.
 
 ## Technology stack
 
 - Client uses React, Vite and Tailwind CSS. React Router and Axios are installed for later steps.
 - Server uses Node.js, Express, dotenv and CORS. Zod validates configuration. Express and the standalone migration runner use pg. bcrypt hashes passwords and jsonwebtoken signs and verifies access tokens.
-- Development uses concurrently and Oxlint. Vitest and Supertest exercise the authentication and reading APIs.
+- Development uses concurrently and Oxlint. Vitest and Supertest exercise the authentication, reading and report APIs.
 
 ## Prerequisites
 
@@ -202,6 +202,59 @@ PUT excludes the current row from occupancy checks, so you can edit a full day o
 - **409** identifies the occupied slot or reports “You can add only 4 readings per day.”
 
 Run `npm test` for all backend tests or `npm test --workspace server -- tests/readings.test.js` for readings only. These tests mock database access. Actual SQL ordering and concurrent uniqueness require separate PostgreSQL verification.
+
+## Reports
+
+Use `GET /api/reports?date=2026-10-15` with `Authorization: Bearer <signed-access-token>`. Omit `date` to use today in Asia/Kolkata. Supply just one real calendar date in `YYYY-MM-DD` format. Future dates, repeated dates, user IDs and custom ranges return HTTP 400. Missing or invalid authentication returns HTTP 401.
+
+For **15 October 2026**, all boundaries are inclusive.
+
+| Result | Period | Example |
+| --- | --- | --- |
+| `daily` | Selected date, including readings in time-slot order | 15 October |
+| `monthToDate` | First day of the selected month through the selected date | 1–15 October |
+| `monthly` | Entire preceding calendar month | 1–30 September |
+
+PostgreSQL calculates the highest and lowest values, average and reading count using only the signed-in user's readings. Each reading has equal weight. Only the final average is rounded to one decimal place. JSON numbers can omit a trailing zero. Edits and deletions are reflected on the next request.
+
+Example HTTP 200 response for a user with a single reading in October and none in September
+
+```json
+{
+  "success": true,
+  "data": {
+    "selectedDate": "2026-10-15",
+    "daily": {
+      "startDate": "2026-10-15", "endDate": "2026-10-15",
+      "highest": 95, "lowest": 95, "average": 95, "count": 1,
+      "readings": [
+        { "id": 7, "readingDate": "2026-10-15", "timeSlot": "MORNING_FASTING", "glucoseValue": 95 }
+      ]
+    },
+    "monthToDate": {
+      "startDate": "2026-10-01", "endDate": "2026-10-15",
+      "highest": 95, "lowest": 95, "average": 95, "count": 1
+    },
+    "monthly": {
+      "startDate": "2026-09-01", "endDate": "2026-09-30",
+      "highest": null, "lowest": null, "average": null, "count": 0
+    }
+  }
+}
+```
+
+Each empty period keeps its dates and returns null metrics with a count of zero. An empty day also includes `readings: []`. Empty reports return HTTP 200.
+
+### Report tests
+
+From the root in Git Bash, run the calendar and HTTP tests with mocked database access, then optionally run the live SQL tests against the migrated local development database.
+
+```sh
+npm test --workspace server -- tests/reports.test.js
+RUN_REPORTS_POSTGRES=1 npm test --workspace server -- tests/reports.postgres.test.js
+```
+
+The live suite uses two temporary users in a transaction, rolls it back and verifies cleanup. PostgreSQL identity sequences may advance. The default `npm test` skips this suite unless explicitly enabled.
 
 ## Development commands
 
