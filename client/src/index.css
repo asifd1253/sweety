@@ -1,1 +1,76 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", system-ui, "Segoe UI", sans-serif;
+  --color-primary: #0f766e;
+  --color-primary-hover: #115e59;
+  --color-primary-pressed: #134e4a;
+  --color-primary-light: #ccfbf1;
+  --color-primary-subtle: #f0fdfa;
+  --color-app: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-secondary: #f1f5f9;
+  --color-ink: #0f172a;
+  --color-secondary: #475569;
+  --color-muted: #64748b;
+  --color-line: #e2e8f0;
+  --color-line-strong: #cbd5e1;
+  --color-success: #15803d;
+  --color-error: #dc2626;
+  --color-warning: #b45309;
+  --color-info: #1d4ed8;
+  --color-fasting-bg: #fef3c7;
+  --color-fasting: #92400e;
+  --color-breakfast-bg: #ffedd5;
+  --color-breakfast: #9a3412;
+  --color-lunch-bg: var(--color-primary-light);
+  --color-lunch: var(--color-primary-hover);
+  --color-dinner-bg: #ede9fe;
+  --color-dinner: #6d28d9;
+  --radius-card: 1.125rem;
+  --radius-control: 0.75rem;
+  --text-page: clamp(1.875rem, 3vw, 2.125rem);
+  --text-page--line-height: 1.2;
+  --text-page--letter-spacing: -0.035em;
+  --text-page--font-weight: 700;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.4;
+  --text-section--letter-spacing: -0.025em;
+  --text-section--font-weight: 600;
+  --text-card: 1.0625rem;
+  --text-card--font-weight: 600;
+  --text-value: clamp(2rem, 3vw, 2.375rem);
+  --text-value--line-height: 1.15;
+  --text-value--letter-spacing: -0.035em;
+  --text-value--font-weight: 700;
+}
+
+@layer base {
+  /* Tailwind Preflight supplies border-box and inherited control fonts. */
+  *, ::before, ::after { border-color: var(--color-line); }
+
+  body {
+    background: var(--color-app);
+    color: var(--color-ink);
+    line-height: 1.5;
+  }
+
+  ::selection { background: var(--color-primary-light); color: var(--color-ink); }
+  :focus-visible { outline: 3px solid var(--color-primary); outline-offset: 3px; }
+  :disabled { cursor: not-allowed; }
+  .lucide { stroke-width: 1.8; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button, a, input, select, textarea) {
+      transition: background-color 150ms, border-color 150ms, color 150ms;
+    }
+  }
+}
+
+@utility page-width {
+  width: 100%;
+  max-width: 75rem;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 2.5rem);
+}
