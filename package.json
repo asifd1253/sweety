@@ -7,6 +7,7 @@
     "server"
   ],
   "scripts": {
+    "test": "npm test --workspace server",
     "db:migrate": "npm run db:migrate --workspace server",
     "dev": "concurrently -k -n client,server \"npm run dev:client\" \"npm run dev:server\"",
     "dev:client": "npm run dev --workspace client",

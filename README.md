@@ -4,13 +4,13 @@ Sweety is a JavaScript application for tracking blood glucose readings and revie
 
 ## Current status
 
-Step 03 connects Express to PostgreSQL through a shared pool. The React setup page, standalone SQL migrations and API health checks are available. Authentication, reading management and reports are planned.
+Step 04 adds backend registration, login and authenticated profile lookup. The React setup page, SQL migrations and API health checks remain available. Authentication screens, reading management and reports are planned.
 
 ## Technology stack
 
 - Client uses React, Vite and Tailwind CSS. React Router and Axios are installed for later steps.
-- Server uses Node.js, Express, dotenv and CORS. Zod validates configuration. Express and the standalone migration runner use pg. bcrypt and jsonwebtoken are reserved for authentication.
-- Development uses concurrently and Oxlint. Vitest and Supertest are installed for future tests.
+- Server uses Node.js, Express, dotenv and CORS. Zod validates configuration. Express and the standalone migration runner use pg. bcrypt hashes passwords and jsonwebtoken signs and verifies access tokens.
+- Development uses concurrently and Oxlint. Vitest and Supertest exercise the authentication API.
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ Use Node.js 22.13.1 with npm 10.9.2 or a compatible Node.js 22 release from 22.1
 
 ## Installation
 
-From the repository root, install both workspaces with `npm ci`. Before starting the backend, complete the [PostgreSQL setup](#postgresql-setup-for-step-02e) below, including the environment file and migrations. Then start development.
+From the repository root, install both workspaces with `npm ci`. Before starting the backend, complete the [PostgreSQL setup](#postgresql-setup-for-step-02e) below, including the environment file and migrations, and [configure authentication](#authentication-setup). Then start development.
 
 ```sh
 npm run dev
@@ -36,13 +36,14 @@ Open [the homepage](http://localhost:5173) or [the API health check](http://loca
 
 The API reads `server/.env` regardless of the working directory. Variables already set in your shell take precedence. Restart the backend after editing the file.
 
-| Variable | Step 03 behavior |
+| Variable | API behavior |
 | --- | --- |
 | `DATABASE_URL` | Required PostgreSQL URL with a host and database name. See the connection setup below. |
 | `PORT` | Integer from 1 to 65535, default 5000 |
 | `NODE_ENV` | development (default), test or production |
 | `CLIENT_URL` | HTTP or HTTPS origin allowed by CORS, default `http://localhost:5173`. Omit paths, credentials, queries and fragments. |
-| `JWT_SECRET`, `JWT_EXPIRES_IN` | Optional and unused in Step 03. The secret can stay blank. |
+| `JWT_SECRET` | Required by the API. Generate a private random key as described below. |
+| `JWT_EXPIRES_IN` | Defaults to `7d`. Use 1–6 digits starting with a nonzero digit followed by s, m, h or d, such as `30m` or `12h`. |
 
 The API checks configuration and runs `SELECT 1` before listening. If PostgreSQL is unreachable or authentication fails, startup closes the pool and exits with a nonzero status. Check the service, database and local settings before restarting. Node watch mode may keep waiting for edits after the child exits. Startup does not apply migrations.
 
@@ -66,6 +67,72 @@ Success responses contain `success: true`. Errors contain `success: false`. The 
 
 On SIGINT or SIGTERM the API stops accepting requests, waits for active requests and closes the pool. Shutdown has a ten-second limit.
 
+## Authentication setup
+
+Keep an existing strong `JWT_SECRET` unchanged. For a new installation, generate 32 random bytes as 64 hexadecimal characters. In Git Bash on Windows, this command copies the new value to the clipboard without printing it.
+
+```sh
+node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" | clip.exe
+```
+
+Paste the value into the blank `JWT_SECRET` field in `server/.env` and clear the clipboard. Keep the key private. The API rejects short keys, common placeholders and simple repeated patterns. Changing the key invalidates existing tokens. The standalone migration command needs no JWT key.
+
+Run `npm run dev:server` at the repository root. Send JSON with `Content-Type: application/json`. The values in angle brackets below are placeholders. Substitute a private password and the token returned by login.
+
+### POST /api/auth/register
+
+```json
+{"name":"Asif D","email":"asif@example.com","password":"<your password>"}
+```
+
+Names are trimmed and must contain 2–100 Unicode code points. Email addresses are trimmed, lowercased, checked for valid format and limited to 255 characters. Registration requires at least eight password characters. Both endpoints reject blank passwords and passwords over 72 UTF-8 bytes. Some characters take multiple bytes. Spaces around a password are preserved. Registration uses bcrypt with cost 12.
+
+HTTP 201 creates the account. Log in separately to obtain an access token.
+
+```json
+{"success":true,"message":"Registration successful","data":{"user":{"id":1,"name":"Asif D","email":"asif@example.com"}}}
+```
+
+### POST /api/auth/login
+
+```json
+{"email":"asif@example.com","password":"<your password>"}
+```
+
+HTTP 200 returns an HS256 access token with a string user ID in the subject and an expiration time.
+
+```json
+{"success":true,"message":"Login successful","data":{"user":{"id":1,"name":"Asif D","email":"asif@example.com"},"token":"<signed-access-token>"}}
+```
+
+### GET /api/auth/me
+
+Send this header without a request body.
+
+```http
+Authorization: Bearer <signed-access-token>
+```
+
+HTTP 200 returns the profile associated with the verified token.
+
+```json
+{"success":true,"data":{"user":{"id":1,"name":"Asif D","email":"asif@example.com"}}}
+```
+
+Clients log out by discarding the token. A copied token remains valid until expiration. Server-side token revocation and refresh tokens are outside this assignment.
+
+### Authentication errors and tests
+
+- HTTP 400 indicates invalid input. Field errors use the following format.
+- HTTP 401 indicates invalid login credentials, a missing or invalid token, an expired token or a missing account on profile lookup.
+- HTTP 409 indicates that the normalized email is already registered.
+
+```json
+{"success":false,"message":"Please correct the highlighted fields.","errors":{"email":"Please enter a valid email address."}}
+```
+
+Run `npm test` from the root or `npm test --workspace server -- tests/auth.test.js` for the authentication file alone. Tests mock database queries and configuration and use a temporary signing key, real bcrypt and real JWT verification. They do not require PostgreSQL or local credentials.
+
 ## Development commands
 
 Run these commands from the repository root. Press Ctrl+C to stop development servers.
@@ -77,6 +144,7 @@ Run these commands from the repository root. Press Ctrl+C to stop development se
 | `npm run dev:server` | Start Express with Node watch mode on port 5000 by default |
 | `npm run db:migrate` | Apply pending SQL files to the local development database |
 | `npm run build` | Build the frontend into `client/dist` |
+| `npm test` | Run the server tests once |
 | `npm run lint` | Check the client with Oxlint |
 | `npm run preview --workspace client` | Preview a built frontend |
 | `npm start --workspace server` | Run Express without watch mode |
@@ -126,7 +194,7 @@ npm run db:migrate
 
 On a fresh database expect `Applied 001_initial_schema.sql` followed by `Skipped 001_initial_schema.sql`. Files run in filename order. Each SQL file and its entry in `public.schema_migrations` commit together. The tracking table records the unique filename and application time. Add a new numbered file for later changes. If an untracked table already exists, inspect the conflict before retrying.
 
-- `public.users` requires a nonblank name and a unique, trimmed, lowercase email. The future authentication code must store a bcrypt hash in `password_hash`.
+- `public.users` requires a nonblank name and a unique, trimmed, lowercase email. Registration stores a bcrypt hash in `password_hash`.
 - `public.readings` requires an existing user and an integer glucose value from 40 through 600 mg/dL. Only morning fasting, after breakfast, after lunch and after dinner are allowed. A unique combination of user, date and slot limits each user to four readings per day. Deleting a user also deletes that user's readings.
 - The backend will check future dates using Asia/Kolkata time and set `updated_at` on edits.
 

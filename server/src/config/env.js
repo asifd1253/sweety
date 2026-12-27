@@ -28,8 +28,13 @@ const schema = z.object({
     }
     return url.origin
   }),
-  JWT_SECRET: z.string().optional(),
-  JWT_EXPIRES_IN: z.string().optional(),
+  JWT_SECRET: z.string().refine(secret => {
+    const value = secret.trim()
+    if (/^(?:change|replace|your|example|placeholder|secret|password)/i.test(value)) return false
+    if (new Set(value).size < 8 || /^(.+)\1+$/.test(value)) return false
+    return /^[a-f0-9]+$/i.test(value) ? value.length >= 64 : Buffer.byteLength(value) >= 32
+  }),
+  JWT_EXPIRES_IN: z.string().regex(/^[1-9]\d{0,5}[smhd]$/).default('7d'),
 })
 
 const result = schema.safeParse(process.env)
