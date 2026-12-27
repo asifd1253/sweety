@@ -4,12 +4,12 @@ Sweety is a JavaScript application for tracking blood glucose readings and revie
 
 ## Current status
 
-Step 02E adds a standalone PostgreSQL migration to the React homepage and Express health check. The homepage and health check still run without PostgreSQL. Express database integration, authentication, reading management and reports are planned.
+Step 03 connects Express to PostgreSQL through a shared pool. The React setup page, standalone SQL migrations and API health checks are available. Authentication, reading management and reports are planned.
 
 ## Technology stack
 
 - Client uses React, Vite and Tailwind CSS. React Router and Axios are installed for later steps.
-- Server uses Node.js, Express, dotenv and CORS. The migration runner uses pg. Zod, bcrypt and jsonwebtoken are installed for later steps.
+- Server uses Node.js, Express, dotenv and CORS. Zod validates configuration. Express and the standalone migration runner use pg. bcrypt and jsonwebtoken are reserved for authentication.
 - Development uses concurrently and Oxlint. Vitest and Supertest are installed for future tests.
 
 ## Prerequisites
@@ -18,20 +18,53 @@ Use Node.js 22.13.1 with npm 10.9.2 or a compatible Node.js 22 release from 22.1
 
 ## Installation
 
-From the repository root, install both workspaces and start development.
+From the repository root, install both workspaces with `npm ci`. Before starting the backend, complete the [PostgreSQL setup](#postgresql-setup-for-step-02e) below, including the environment file and migrations. Then start development.
 
 ```sh
-npm ci
 npm run dev
 ```
 
-The defaults work without environment files. To override them, copy the relevant workspace's `.env.example` to `.env` in the same directory and edit it locally. Keep secrets out of client files and version control.
+Use `npm run dev:server` for the API alone. The frontend can run independently with `npm run dev:client`. Keep secrets out of client files and version control.
 
 Open [the homepage](http://localhost:5173) or [the API health check](http://localhost:5000/api/health). A healthy API returns HTTP 200 with the following JSON.
 
 ```json
 {"success":true,"message":"Sweety API is running"}
 ```
+
+## Backend configuration and health checks
+
+The API reads `server/.env` regardless of the working directory. Variables already set in your shell take precedence. Restart the backend after editing the file.
+
+| Variable | Step 03 behavior |
+| --- | --- |
+| `DATABASE_URL` | Required PostgreSQL URL with a host and database name. See the connection setup below. |
+| `PORT` | Integer from 1 to 65535, default 5000 |
+| `NODE_ENV` | development (default), test or production |
+| `CLIENT_URL` | HTTP or HTTPS origin allowed by CORS, default `http://localhost:5173`. Omit paths, credentials, queries and fragments. |
+| `JWT_SECRET`, `JWT_EXPIRES_IN` | Optional and unused in Step 03. The secret can stay blank. |
+
+The API checks configuration and runs `SELECT 1` before listening. If PostgreSQL is unreachable or authentication fails, startup closes the pool and exits with a nonzero status. Check the service, database and local settings before restarting. Node watch mode may keep waiting for edits after the child exits. Startup does not apply migrations.
+
+With the API running, use Git Bash to inspect the status and JSON. Substitute your configured port if needed.
+
+```sh
+curl -i http://localhost:5000/api/health
+curl -i http://localhost:5000/api/health/db
+```
+
+| Request | Expected result |
+| --- | --- |
+| `GET /api/health` | 200 with “Sweety API is running”. No database query. |
+| `GET /api/health/db` | 200 with “Database connection successful” when the query succeeds |
+| `GET /api/health/db` during an outage after startup | 503 with “Database is temporarily unavailable” |
+| Unknown route | 404 with “Route not found” |
+| Malformed JSON body | 400 with “Invalid JSON” |
+| Unexpected internal error | 500 with “Internal server error” |
+
+Success responses contain `success: true`. Errors contain `success: false`. The database check tests connectivity only. Use the migration checks below to verify tables.
+
+On SIGINT or SIGTERM the API stops accepting requests, waits for active requests and closes the pool. Shutdown has a ten-second limit.
 
 ## Development commands
 

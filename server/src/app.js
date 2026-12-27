@@ -1,14 +1,16 @@
-import 'dotenv/config'
 import cors from 'cors'
 import express from 'express'
+import { env } from './config/env.js'
+import healthRoutes from './routes/healthRoutes.js'
+import { notFound } from './middleware/notFound.js'
+import { errorHandler } from './middleware/errorHandler.js'
 
 const app = express()
 
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173' }))
+app.use(cors({ origin: env.CLIENT_URL }))
 app.use(express.json())
-
-app.get('/api/health', (req, res) => {
-  res.json({ success: true, message: 'Sweety API is running' })
-})
+app.use('/api/health', healthRoutes)
+app.use(notFound)
+app.use(errorHandler)
 
 export default app
