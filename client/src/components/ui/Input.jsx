@@ -2,7 +2,7 @@ import { useId } from 'react'
 import { CircleAlert } from 'lucide-react'
 
 export default function Input({
-  label, icon: Icon, required, helper, error, endControl, ...props
+  label, icon: Icon, required, helper, error, endControl, suffix, ...props
 }) {
   const id = useId()
   const description = [helper && id + '-help', error && id + '-error'].filter(Boolean).join(' ')
@@ -15,9 +15,12 @@ export default function Input({
       <div className="relative">
         {Icon && <Icon size={20} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />}
         <input {...props} id={id} required={required} aria-invalid={!!error} aria-describedby={description || undefined}
-          className={`min-h-[52px] w-full rounded-control border bg-surface py-3 text-base placeholder:text-muted
+          className={`min-h-[52px] w-full min-w-0 rounded-control border bg-surface py-3 placeholder:text-muted
             focus:border-primary focus:ring-3 focus:ring-primary-light focus:outline-none disabled:bg-surface-secondary
-            ${error ? 'border-error' : 'border-line-strong'} ${Icon ? 'pl-12' : 'pl-4'} ${endControl ? 'pr-13' : 'pr-4'}`} />
+            ${error ? 'border-error' : 'border-line-strong'} ${Icon ? 'pl-12' : 'pl-4'}
+            ${suffix ? 'pr-20 text-xl font-semibold tabular-nums placeholder:text-base placeholder:font-normal' : 'text-base'}
+            ${suffix ? '' : endControl ? 'pr-13' : 'pr-4'}`} />
+        {suffix && <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-secondary">{suffix}</span>}
         {endControl}
       </div>
       {helper && <p id={id + '-help'} className="mt-2 text-sm text-secondary">{helper}</p>}

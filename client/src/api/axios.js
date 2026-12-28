@@ -31,7 +31,7 @@ export function requestError(error) {
     return { message: 'Unable to connect. Check your connection and try again.' }
   }
   const { status, data } = error.response
-  if ([400, 401, 409].includes(status) && typeof data?.message === 'string') {
+  if ([400, 401, 404, 409].includes(status) && typeof data?.message === 'string') {
     return { message: data.message, errors: data.errors }
   }
   return { message: 'Something went wrong. Please try again shortly.' }
