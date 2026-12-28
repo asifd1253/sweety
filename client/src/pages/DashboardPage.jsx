@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth.js'
-import { useReadings } from '../hooks/useReadings.js'
+import { getReports } from '../api/reportsApi.js'
+import { getReadings } from '../api/readingsApi.js'
+import { useDateQuery } from '../hooks/useDateQuery.js'
+import ReportsSection from '../components/reports/ReportsSection.jsx'
 import { dateError, todayInKolkata } from '../utils/date.js'
 import { slots } from '../constants/readings.js'
 import WelcomeSection from '../components/dashboard/WelcomeSection.jsx'
@@ -23,8 +26,13 @@ export default function DashboardPage() {
   const selected = params.get('date')
   const invalid = params.has('date') && (params.getAll('date').length > 1 || !!dateError(selected, today))
   const date = invalid || !selected ? today : selected
-  const day = useReadings(date)
-  const count = day.readings?.length
+  // The report API excludes January of year 1 because it has no supported previous month.
+  const canReport = !date.startsWith('0001-01-')
+  const { data, loading, error, refresh } = useDateQuery(date, canReport ? getReports : getReadings)
+  const readings = canReport ? data?.daily.readings : data
+  const count = readings?.length
+  const [savedDate, setSavedDate] = useState(null)
+  if (savedDate && data && savedDate === date) setSavedDate(null)
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 30000)
@@ -42,8 +50,9 @@ export default function DashboardPage() {
   function finish(message, destination, variant = 'success') {
     setDialog(null)
     setNotice({ message, variant })
+    if (variant === 'success') setSavedDate(destination ?? date)
     if (destination && destination !== date) navigate(destination)
-    else day.refresh()
+    else refresh()
     requestAnimationFrame(() => document.getElementById('daily-readings')?.focus({ preventScroll: true }))
   }
 
@@ -58,9 +67,10 @@ export default function DashboardPage() {
   return (
     <>
       <WelcomeSection name={user.name} date={date} count={count} now={now} />
+      <span className="sr-only" role="status">{loading && 'Loading readings and reports…'}</span>
       <section aria-labelledby="daily-readings" className="mt-6 sm:mt-9">
         <div className="mb-4 grid grid-cols-[1fr_auto] items-center gap-y-4 sm:mb-5 lg:grid-cols-[1fr_auto_auto] lg:gap-x-6">
-          <h2 id="daily-readings" tabIndex={-1} className="text-lg font-semibold tracking-tight focus:outline-none sm:text-section">Daily readings</h2>
+          <h2 id="daily-readings" tabIndex={-1} className="w-fit rounded-sm text-lg font-semibold tracking-tight sm:text-section">Daily readings</h2>
           <div className="col-span-2 row-start-2 lg:col-span-1 lg:col-start-2 lg:row-start-1">
             <DateNavigator date={date} today={today} onChange={navigate} />
           </div>
@@ -69,10 +79,13 @@ export default function DashboardPage() {
               onClick={() => setDialog({ type: 'add' })}>Add reading</Button>
           </div>
         </div>
-        <ReadingGrid {...day} onOpen={setDialog} />
+        <ReadingGrid readings={readings} loading={loading} refresh={refresh} onOpen={setDialog}
+          error={error && (savedDate === date ? 'Your change was saved. Retry to refresh your readings and reports.' : error)} />
       </section>
+      {canReport && !error ? <ReportsSection key={date} reports={data} loading={loading} onAdd={() => setDialog({ type: 'add' })} />
+        : <p id="reports" tabIndex={-1} className="mt-6 text-secondary">{error ? 'Reports will appear when readings reload.' : 'Reports are unavailable for this date.'}</p>}
       {dialog?.type === 'delete' ? <DeleteReadingDialog {...dialogProps} />
-        : dialog && <ReadingModal {...dialogProps} date={date} today={today} onConflict={day.refresh} />}
+        : dialog && <ReadingModal {...dialogProps} date={date} today={today} onConflict={refresh} />}
       <Toast notice={notice} onDismiss={setNotice} />
     </>
   )

@@ -22,7 +22,8 @@ export function shiftDay(date, offset) {
 }
 
 export function formatDate(date, short = false) {
-  return (short ? compact : display).format(new Date(date + 'T00:00:00Z'))
+  const day = new Date(date + 'T00:00:00Z')
+  return short ? compact.format(day).replace('Sept', 'Sep') : display.format(day)
 }
 
 export function dateError(date, today = todayInKolkata()) {

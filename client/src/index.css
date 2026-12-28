@@ -76,6 +76,18 @@
 }
 
 @layer components {
+  .section-link {
+    @apply flex min-h-11 items-center justify-center gap-2 rounded-control px-3 text-sm font-semibold text-secondary hover:bg-primary-subtle hover:text-primary;
+  }
+
+  main:has(#reports) :where([id], button, input, a) {
+    scroll-margin-top: 7rem;
+  }
+
+  @media (min-width: 40rem) {
+    main:has(#reports) :where([id], button, input, a) { scroll-margin-top: 5.5rem; }
+  }
+
   .auth-link {
     @apply -my-2 inline-block py-3 font-semibold text-primary underline-offset-4 hover:text-primary-hover hover:underline;
   }

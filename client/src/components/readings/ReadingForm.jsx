@@ -1,7 +1,8 @@
 import { useId, useRef, useState } from 'react'
 import { CheckCircle2 } from 'lucide-react'
 import { maxGlucose, minGlucose, slots } from '../../constants/readings.js'
-import { useReadings } from '../../hooks/useReadings.js'
+import { useDateQuery } from '../../hooks/useDateQuery.js'
+import { getReadings } from '../../api/readingsApi.js'
 import { dateError } from '../../utils/date.js'
 import { glucoseError, slotError } from '../../utils/readingValidation.js'
 import { requestError } from '../../api/axios.js'
@@ -18,7 +19,7 @@ function SlotPicker({ availability, occupied, selected, onSelect, error, disable
           <p role="alert" className="text-error">Couldn’t check available slots. {availability.error}</p>
           <button type="button" className="auth-link cursor-pointer" onClick={availability.refresh}>Retry</button>
         </div>
-      ) : !availability.readings ? (
+      ) : !availability.data ? (
         <p role="status" className="grid min-h-32 place-items-center rounded-control bg-surface-secondary text-sm text-secondary">
           {availability.loading ? 'Checking available slots…' : 'Select a valid date first.'}
         </p>
@@ -54,10 +55,10 @@ export default function ReadingForm({ date, today, reading, slot, onClose, busy,
   const [errors, setErrors] = useState({})
   const submitting = useRef(false)
   const invalidDate = dateError(readingDate, today)
-  const availability = useReadings(invalidDate ? '' : readingDate)
-  const occupied = new Set(availability.readings?.filter(item => item.id !== reading?.id).map(item => item.timeSlot))
+  const availability = useDateQuery(invalidDate ? '' : readingDate, getReadings)
+  const occupied = new Set(availability.data?.filter(item => item.id !== reading?.id).map(item => item.timeSlot))
   const timeSlot = choice ?? slots.find(item => !occupied.has(item.value))?.value
-  const invalidSlot = availability.readings && slotError(timeSlot, occupied)
+  const invalidSlot = availability.data && slotError(timeSlot, occupied)
 
   async function submit(event) {
     event.preventDefault()

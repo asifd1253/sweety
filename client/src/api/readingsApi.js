@@ -1,6 +1,6 @@
 import api from './axios.js'
 
-export async function getReadings(date, signal) {
+export async function getReadings(date, { signal } = {}) {
   const { data } = await api.get('/readings', { params: { date }, signal })
   return data.data.readings
 }
