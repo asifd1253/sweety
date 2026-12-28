@@ -5,6 +5,7 @@
   "scripts": {
     "test": "vitest run",
     "db:migrate": "node database/migrate.js",
+    "db:seed": "node database/seeds/seed.js",
     "dev": "node --watch src/server.js",
     "start": "node src/server.js"
   },
