@@ -2,13 +2,13 @@ import { randomBytes } from 'node:crypto'
 import bcrypt from 'bcrypt'
 import { pool } from '../config/db.js'
 import { AppError } from '../middleware/errorHandler.js'
+import { hashPassword } from '../utils/password.js'
 
-const cost = 12
 // Keep the bcrypt comparison on the unknown-email path too.
-const dummyHash = bcrypt.hash(randomBytes(32), cost)
+const dummyHash = hashPassword(randomBytes(32))
 
 export async function registerUser({ name, email, password }) {
-  const hash = await bcrypt.hash(password, cost)
+  const hash = await hashPassword(password)
   try {
     const { rows } = await pool.query(
       'INSERT INTO public.users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id, name, email',

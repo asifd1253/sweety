@@ -1,36 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
-import dotenv from 'dotenv'
-import pg from 'pg'
+import { ConfigurationError, developmentClient, verifyTarget } from './localClient.js'
 
 const directory = new URL('./migrations/', import.meta.url)
-const envPath = fileURLToPath(new URL('../.env', import.meta.url))
-dotenv.config({ path: envPath, quiet: true })
-
-class ConfigurationError extends Error {}
-
-function developmentClient(connectionString) {
-  if (!connectionString?.trim()) {
-    throw new ConfigurationError('Missing DATABASE_URL. Set it in server/.env or the environment.')
-  }
-
-  const url = new URL(connectionString)
-  if (
-    !['postgres:', 'postgresql:'].includes(url.protocol) ||
-    !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
-    (url.port && url.port !== '5432') ||
-    url.pathname !== '/sweety_db' ||
-    url.username !== 'sweety_user' ||
-    url.search || url.hash
-  ) {
-    throw new ConfigurationError('Expected local sweety_db on port 5432 as sweety_user, without URL options.')
-  }
-  if (!url.password || url.password === 'YOUR_URL_ENCODED_PASSWORD') {
-    throw new ConfigurationError('Set the URL-encoded password in DATABASE_URL.')
-  }
-
-  return new pg.Client({ connectionString, connectionTimeoutMillis: 5000 })
-}
 
 async function applyMigration(client, filename) {
   const sql = await readFile(new URL(filename, directory), 'utf8')
@@ -46,13 +17,10 @@ async function applyMigration(client, filename) {
 }
 
 async function migrate() {
-  const client = developmentClient(process.env.DATABASE_URL)
+  const client = developmentClient()
   try {
     await client.connect()
-    const { rows } = await client.query('SELECT current_database() AS db, current_user AS role')
-    if (rows[0].db !== 'sweety_db' || rows[0].role !== 'sweety_user') {
-      throw new ConfigurationError('Unexpected connected database or role. Migration refused.')
-    }
+    await verifyTarget(client)
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS public.schema_migrations (
