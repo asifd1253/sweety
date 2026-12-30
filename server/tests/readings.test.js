@@ -5,6 +5,9 @@ import { pool } from '../src/config/db.js'
 import { generateAccessToken } from '../src/utils/jwt.js'
 import { todayInKolkata } from '../src/utils/date.js'
 
+vi.mock('../src/services/authService.js', () => ({
+  findPublicUserById: async id => ({ id }),
+}))
 vi.mock('../src/config/db.js', () => ({
   pool: { query: vi.fn() },
   checkDatabaseConnection: vi.fn(),
@@ -100,6 +103,12 @@ describe('validation and calendar dates', () => {
     expect(body.errors.date).toBeTruthy()
   })
 
+  it('rejects an array filter instead of returning unfiltered readings', async () => {
+    const { body } = await asUser('get', '?date[]=2024-02-29').expect(400)
+    expect(body.errors.date).toBe('Please enter a valid date.')
+    expect(pool.query).not.toHaveBeenCalled()
+  })
+
   it('accepts today starting exactly at midnight in Kolkata', async () => {
     const today = { ...input, readingDate: '2024-03-02' }
     vi.setSystemTime(new Date('2024-03-01T18:29:59.999Z'))
@@ -113,6 +122,14 @@ describe('validation and calendar dates', () => {
 })
 
 describe('creation and conflicts', () => {
+  it('rejects a session if the account disappears during insertion', async () => {
+    reply([])
+    pool.query.mockRejectedValueOnce({ code: '23503', constraint: 'readings_user_fk' })
+    await asUser('post').send(input).expect(401, {
+      success: false, message: 'Authentication required. Please log in.',
+    })
+  })
+
   it.each([40, 600])('accepts %i on leap day for the signed-in user', async glucoseValue => {
     reply([], [{ ...reading, glucoseValue }])
     const { body } = await asUser('post', '?userId=33').send({ ...input, glucoseValue }).expect(201)

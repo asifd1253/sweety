@@ -25,7 +25,11 @@ export const readingSchema = z.strictObject({
   }).int(wholeNumber).min(minGlucose, range).max(maxGlucose, range),
 })
 
-export const filterSchema = z.object({ date: readingDate.optional() })
+// Express keeps bracketed query keys literal. A date array must not return all dates.
+export const filterSchema = z.looseObject({ date: readingDate.optional() }).refine(
+  query => !Object.keys(query).some(key => key.startsWith('date[')),
+  { path: ['date'], message: invalidDate },
+)
 
 const invalidId = 'Please enter a valid reading ID.'
 export const idSchema = z.object({

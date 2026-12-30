@@ -5,6 +5,9 @@ import { pool } from '../src/config/db.js'
 import { getReportDateRanges } from '../src/utils/date.js'
 import { generateAccessToken } from '../src/utils/jwt.js'
 
+vi.mock('../src/services/authService.js', () => ({
+  findPublicUserById: async id => ({ id }),
+}))
 vi.mock('../src/config/db.js', () => ({
   pool: { query: vi.fn() },
   checkDatabaseConnection: vi.fn(),

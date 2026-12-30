@@ -46,6 +46,7 @@ describe('registration', () => {
   it.each([
     ['invalid email', 'email', 'invalid'],
     ['blank name', 'name', '    '],
+    ['null character in name', 'name', 'A\0B'],
     ['missing password', 'password', undefined],
     ['short password', 'password', 'short'],
     ['blank password', 'password', '        '],
@@ -124,6 +125,9 @@ describe('current user', () => {
 
   it('rejects a valid token for a missing account', async () => {
     pool.query.mockResolvedValue({ rows: [] })
-    await api.get('/api/auth/me').auth(token, { type: 'bearer' }).expect(401, unauthorized)
+    for (const path of ['/api/auth/me', '/api/readings', '/api/reports']) {
+      await api.get(path).auth(token, { type: 'bearer' }).expect(401, unauthorized)
+    }
+    await api.post('/api/readings').auth(token, { type: 'bearer' }).expect(401, unauthorized)
   })
 })

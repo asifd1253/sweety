@@ -1,11 +1,13 @@
 import { verifyAccessToken } from '../utils/jwt.js'
+import { findPublicUserById } from '../services/authService.js'
 import { AppError } from './errorHandler.js'
 
-export function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next) {
   const match = /^Bearer (\S+)$/i.exec(req.get('Authorization') ?? '')
   const id = match && verifyAccessToken(match[1])
-  if (!id) throw new AppError(401, 'Authentication required. Please log in.')
+  const user = id && await findPublicUserById(id)
+  if (!user) throw new AppError(401, 'Authentication required. Please log in.')
 
-  req.user = { id }
+  req.user = user
   next()
 }

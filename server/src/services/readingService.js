@@ -35,6 +35,10 @@ async function writeReading(sql, params, slot) {
     const { rows } = await pool.query(sql, params)
     return requireReading(rows)
   } catch (error) {
+    // The account can disappear between authentication and the insert.
+    if (error.code === '23503' && error.constraint === 'readings_user_fk') {
+      throw new AppError(401, 'Authentication required. Please log in.')
+    }
     if (error.code === '23505' && error.constraint === 'readings_unique_daily_slot') {
       throw duplicateSlot(slot)
     }

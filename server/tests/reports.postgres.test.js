@@ -88,6 +88,51 @@ describe.runIf(process.env.RUN_REPORTS_POSTGRES === '1')('reports with local Pos
     await api.get('/api/health/db').expect(200)
   })
 
+  it('takes a new account from empty reports through a full day, edits, reuse and isolation', async () => {
+    const owner = await register()
+    const date = '2026-06-15'
+    const path = '/api/readings'
+    const input = { readingDate: date, timeSlot: slots[0], glucoseValue: 100 }
+    const initial = await api.get(path).auth(owner, { type: 'bearer' }).expect(200)
+    expect(initial.body.data).toEqual({ readings: [], count: 0 })
+    const before = await report(owner, date)
+    for (const key of ['daily', 'monthToDate', 'monthly']) expect(before[key]).toMatchObject(empty)
+
+    const id = await add(owner, date, 0, 100)
+    await api.post(path).auth(owner, { type: 'bearer' }).send(input).expect(409, {
+      success: false, message: 'You already have a Morning (fasting) reading for this date.',
+    })
+    for (const slot of [3, 1, 2]) await add(owner, date, slot, 100)
+    await api.post(path).auth(owner, { type: 'bearer' }).send(input).expect(409, {
+      success: false, message: 'You can add only 4 readings per day.',
+    })
+    const list = await api.get(path).query({ date }).auth(owner, { type: 'bearer' }).expect(200)
+    expect(list.body.data.readings.map(row => row.timeSlot)).toEqual(slots)
+    const full = await report(owner, date)
+    expect(full.daily).toMatchObject({ count: 4, average: 100 })
+    expect(full.monthToDate).toMatchObject({ count: 4, average: 100 })
+    expect(full.monthly).toMatchObject(empty)
+
+    const item = path + '/' + id
+    await api.put(item).auth(owner, { type: 'bearer' }).send(input).expect(200)
+    await api.put(item).auth(owner, { type: 'bearer' }).send({ ...input, glucoseValue: 140 }).expect(200)
+    expect((await report(owner, date)).daily.average).toBe(110)
+    await api.delete(item).auth(owner, { type: 'bearer' }).expect(200)
+    expect((await report(owner, date)).daily).toMatchObject({ count: 3, average: 100 })
+    const replacement = await add(owner, date, 0, 100)
+
+    const other = await register()
+    await add(other, date, 0, 200)
+    const foreign = path + '/' + replacement
+    await api.get(foreign).auth(other, { type: 'bearer' }).expect(404)
+    await api.put(foreign).auth(other, { type: 'bearer' }).send(input).expect(404)
+    await api.delete(foreign).auth(other, { type: 'bearer' }).expect(404)
+    const otherList = await api.get(path).auth(other, { type: 'bearer' }).expect(200)
+    expect(otherList.body.data.count).toBe(1)
+    expect((await report(owner, date)).daily).toMatchObject({ count: 4, average: 100 })
+    expect((await report(other, date)).daily).toMatchObject({ count: 1, average: 200 })
+  }, 15000)
+
   it('aggregates inclusive boundaries, rounds once and orders daily details for A', async () => {
     const { daily, monthToDate, monthly } = await report(a, '2026-10-15')
     expect(daily).toMatchObject({ highest: 155, lowest: 95, average: 130.3, count: 4 })

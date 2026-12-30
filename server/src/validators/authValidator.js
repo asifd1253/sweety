@@ -13,6 +13,7 @@ export const loginSchema = z.object({ email, password })
 
 export const registerSchema = loginSchema.extend({
   name: z.string('Please enter your name.').trim()
+    .refine(value => !value.includes('\0'), 'Please enter a valid name.')
     .refine(value => [...value].length >= 2 && [...value].length <= 100,
       'Name must be between 2 and 100 characters.'),
   password: password.refine(value => [...value].length >= 8,
