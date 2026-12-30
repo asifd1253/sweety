@@ -17,3 +17,7 @@ Desktop.ini
 .vscode/
 *.suo
 *.swp
+*.tmp
+*.temp
+*~
+tmp/
